@@ -2,32 +2,33 @@
 
 SCRIPT_PATH="$(realpath "$0")"
 
-BASE_BINDS="
+BASE_BINDS=(
   --ro-bind / /
   --tmpfs /mnt
-"
+)
 
 # These overrides must come after the broader filesystem bind they override.
-OVERRIDE_BINDS="
+OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
-  --tmpfs /run/user/$(id -u)
+  --tmpfs "/run/user/$(id -u)"
   --tmpfs /run/dbus
-"
+)
 
 # The $HOME directory is masked, and only the following paths are bound back in.
-HOME_BINDS=""
-[ -d "$HOME/.cache" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/.cache $HOME/.cache"
-[ -d "$HOME/.local" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.local $HOME/.local"
-[ -d "$HOME/.npm" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.npm $HOME/.npm"
-[ -d "$HOME/.agents" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.agents $HOME/.agents"
-[ -d "$HOME/micromamba" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/micromamba $HOME/micromamba"
-[ -d "$HOME/vcpkg" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/vcpkg $HOME/vcpkg"
-[ -d "$HOME/vcpkg/downloads" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/downloads $HOME/vcpkg/downloads"
-[ -d "$HOME/vcpkg/buildtrees" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/buildtrees $HOME/vcpkg/buildtrees"
-[ -d "$HOME/vcpkg/packages" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/packages $HOME/vcpkg/packages"
-[ -d "$HOME/vcpkg/installed" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/installed $HOME/vcpkg/installed"
-[ -d "$HOME/.codex" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/.codex $HOME/.codex"
-[ -e "$PWD/.git" ] && PWD_GIT_BIND="--ro-bind $PWD/.git $PWD/.git"
+HOME_BINDS=(
+  --bind-try "$HOME/.cache" "$HOME/.cache"
+  --ro-bind-try "$HOME/.local" "$HOME/.local"
+  --ro-bind-try "$HOME/.npm" "$HOME/.npm"
+  --ro-bind-try "$HOME/.agents" "$HOME/.agents"
+  --ro-bind-try "$HOME/micromamba" "$HOME/micromamba"
+  --ro-bind-try "$HOME/vcpkg" "$HOME/vcpkg"
+  --bind-try "$HOME/vcpkg/downloads" "$HOME/vcpkg/downloads"
+  --bind-try "$HOME/vcpkg/buildtrees" "$HOME/vcpkg/buildtrees"
+  --bind-try "$HOME/vcpkg/packages" "$HOME/vcpkg/packages"
+  --bind-try "$HOME/vcpkg/installed" "$HOME/vcpkg/installed"
+  --bind-try "$HOME/.codex" "$HOME/.codex"
+)
+PWD_GIT_BIND=(--ro-bind-try "$PWD/.git" "$PWD/.git")
 
 GPU_BINDS=()
 for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
@@ -36,12 +37,12 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
 done
 
 exec bwrap \
-  $BASE_BINDS \
-  $OVERRIDE_BINDS \
+  "${BASE_BINDS[@]}" \
+  "${OVERRIDE_BINDS[@]}" \
   --tmpfs "$HOME" \
-  $HOME_BINDS \
+  "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
-  $PWD_GIT_BIND \
+  "${PWD_GIT_BIND[@]}" \
   --ro-bind "$SCRIPT_PATH" "$SCRIPT_PATH" \
   --proc /proc \
   --dev /dev \

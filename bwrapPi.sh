@@ -2,7 +2,7 @@
 
 SCRIPT_PATH="$(realpath "$0")"
 
-SYSTEM_BINDS="
+SYSTEM_BINDS=(
   --ro-bind /usr /usr
   --ro-bind /lib /lib
   --ro-bind /lib64 /lib64
@@ -14,40 +14,40 @@ SYSTEM_BINDS="
   --ro-bind /etc/pkcs11 /etc/pkcs11
   --ro-bind /etc/passwd /etc/passwd
   --ro-bind /etc/group /etc/group
-"
-
-[ -e "/etc/proxychains.conf" ] && SYSTEM_BINDS="$SYSTEM_BINDS --ro-bind /etc/proxychains.conf /etc/proxychains.conf"
+  --ro-bind-try /etc/proxychains.conf /etc/proxychains.conf
+)
 
 # These overrides must come after the broader system binds they mask.
-OVERRIDE_BINDS="
+OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
-"
+)
 
 # These paths might not exist.
-HOME_BINDS=""
-[ -d "$HOME/.cache" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/.cache $HOME/.cache"
-[ -d "$HOME/.local" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.local $HOME/.local"
-[ -d "$HOME/.npm" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.npm $HOME/.npm"
-[ -d "$HOME/.agents" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.agents $HOME/.agents"
-[ -d "$HOME/.pi" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/.pi $HOME/.pi"
-# Like .git: config that an unwrapped pi on the host would load and execute stays read-only.
-# Missing paths are skipped.
-[ -e "$HOME/.pi/agent/AGENTS.md" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/AGENTS.md $HOME/.pi/agent/AGENTS.md"
-[ -e "$HOME/.pi/agent/settings.json" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/settings.json $HOME/.pi/agent/settings.json"
-[ -e "$HOME/.pi/agent/models.json" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/models.json $HOME/.pi/agent/models.json"
-[ -e "$HOME/.pi/agent/trust.json" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/trust.json $HOME/.pi/agent/trust.json"
-[ -e "$HOME/.pi/agent/npm" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/npm $HOME/.pi/agent/npm"
-[ -e "$HOME/.pi/agent/git" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/git $HOME/.pi/agent/git"
-[ -e "$HOME/.pi/agent/extensions" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/extensions $HOME/.pi/agent/extensions"
-[ -e "$HOME/.pi/agent/skills" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/skills $HOME/.pi/agent/skills"
-[ -e "$HOME/.pi/agent/prompts" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.pi/agent/prompts $HOME/.pi/agent/prompts"
-[ -d "$HOME/micromamba" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/micromamba $HOME/micromamba"
-[ -d "$HOME/vcpkg" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/vcpkg $HOME/vcpkg"
-[ -d "$HOME/vcpkg/downloads" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/downloads $HOME/vcpkg/downloads"
-[ -d "$HOME/vcpkg/buildtrees" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/buildtrees $HOME/vcpkg/buildtrees"
-[ -d "$HOME/vcpkg/packages" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/packages $HOME/vcpkg/packages"
-[ -d "$HOME/vcpkg/installed" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/installed $HOME/vcpkg/installed"
-[ -e "$PWD/.git" ] && PWD_GIT_BIND="--ro-bind $PWD/.git $PWD/.git"
+HOME_BINDS=(
+  --bind-try "$HOME/.cache" "$HOME/.cache"
+  --ro-bind-try "$HOME/.local" "$HOME/.local"
+  --ro-bind-try "$HOME/.npm" "$HOME/.npm"
+  --ro-bind-try "$HOME/.agents" "$HOME/.agents"
+  --bind-try "$HOME/.pi" "$HOME/.pi"
+  # Like .git: config that an unwrapped pi on the host would load and execute stays read-only.
+  # Missing paths are skipped.
+  --ro-bind-try "$HOME/.pi/agent/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+  --ro-bind-try "$HOME/.pi/agent/settings.json" "$HOME/.pi/agent/settings.json"
+  --ro-bind-try "$HOME/.pi/agent/models.json" "$HOME/.pi/agent/models.json"
+  --ro-bind-try "$HOME/.pi/agent/trust.json" "$HOME/.pi/agent/trust.json"
+  --ro-bind-try "$HOME/.pi/agent/npm" "$HOME/.pi/agent/npm"
+  --ro-bind-try "$HOME/.pi/agent/git" "$HOME/.pi/agent/git"
+  --ro-bind-try "$HOME/.pi/agent/extensions" "$HOME/.pi/agent/extensions"
+  --ro-bind-try "$HOME/.pi/agent/skills" "$HOME/.pi/agent/skills"
+  --ro-bind-try "$HOME/.pi/agent/prompts" "$HOME/.pi/agent/prompts"
+  --ro-bind-try "$HOME/micromamba" "$HOME/micromamba"
+  --ro-bind-try "$HOME/vcpkg" "$HOME/vcpkg"
+  --bind-try "$HOME/vcpkg/downloads" "$HOME/vcpkg/downloads"
+  --bind-try "$HOME/vcpkg/buildtrees" "$HOME/vcpkg/buildtrees"
+  --bind-try "$HOME/vcpkg/packages" "$HOME/vcpkg/packages"
+  --bind-try "$HOME/vcpkg/installed" "$HOME/vcpkg/installed"
+)
+PWD_GIT_BIND=(--ro-bind-try "$PWD/.git" "$PWD/.git")
 
 GPU_BINDS=()
 for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
@@ -56,11 +56,11 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
 done
 
 exec bwrap \
-  $SYSTEM_BINDS \
-  $OVERRIDE_BINDS \
-  $HOME_BINDS \
+  "${SYSTEM_BINDS[@]}" \
+  "${OVERRIDE_BINDS[@]}" \
+  "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
-  $PWD_GIT_BIND \
+  "${PWD_GIT_BIND[@]}" \
   --ro-bind "$SCRIPT_PATH" "$SCRIPT_PATH" \
   --proc /proc \
   --dev /dev \

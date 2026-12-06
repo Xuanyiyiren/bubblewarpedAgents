@@ -8,48 +8,52 @@
 
 SCRIPT_PATH="$(realpath "$0")"
 
-BASE_BINDS="
+BASE_BINDS=(
   --ro-bind / /
   --tmpfs /mnt
-"
+)
 
 # These overrides must come after the broader filesystem bind they override.
-OVERRIDE_BINDS="
+OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
-  --tmpfs /run/user/$(id -u)
+  --tmpfs "/run/user/$(id -u)"
   --tmpfs /run/dbus
-"
+)
 
 # The $HOME directory is masked, and only the following paths are bound back in.
-HOME_BINDS=""
-[ -d "$HOME/.cache" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/.cache $HOME/.cache"
-[ -d "$HOME/.local" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.local $HOME/.local"
-[ -d "$HOME/.npm" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.npm $HOME/.npm"
-[ -d "$HOME/.agents" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.agents $HOME/.agents"
-[ -d "$HOME/micromamba" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/micromamba $HOME/micromamba"
-[ -d "$HOME/vcpkg" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/vcpkg $HOME/vcpkg"
-[ -d "$HOME/vcpkg/downloads" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/downloads $HOME/vcpkg/downloads"
-[ -d "$HOME/vcpkg/buildtrees" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/buildtrees $HOME/vcpkg/buildtrees"
-[ -d "$HOME/vcpkg/packages" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/packages $HOME/vcpkg/packages"
-[ -d "$HOME/vcpkg/installed" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/vcpkg/installed $HOME/vcpkg/installed"
-[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS="$HOME_BINDS --bind $HOME/.gemini/antigravity-cli $HOME/.gemini/antigravity-cli"
+HOME_BINDS=(
+  --bind-try "$HOME/.cache" "$HOME/.cache"
+  --ro-bind-try "$HOME/.local" "$HOME/.local"
+  --ro-bind-try "$HOME/.npm" "$HOME/.npm"
+  --ro-bind-try "$HOME/.agents" "$HOME/.agents"
+  --ro-bind-try "$HOME/micromamba" "$HOME/micromamba"
+  --ro-bind-try "$HOME/vcpkg" "$HOME/vcpkg"
+  --bind-try "$HOME/vcpkg/downloads" "$HOME/vcpkg/downloads"
+  --bind-try "$HOME/vcpkg/buildtrees" "$HOME/vcpkg/buildtrees"
+  --bind-try "$HOME/vcpkg/packages" "$HOME/vcpkg/packages"
+  --bind-try "$HOME/vcpkg/installed" "$HOME/vcpkg/installed"
+  --bind-try "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/antigravity-cli"
+)
 # agy prepends bin/ to PATH for its agentapi shim; keep it ephemeral so the host PATH can't be hijacked.
-[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS="$HOME_BINDS --tmpfs $HOME/.gemini/antigravity-cli/bin"
-# Like .git: config that an unwrapped agy on the host would load and execute stays read-only.
-[ -e "$HOME/.gemini/antigravity-cli/settings.json" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.gemini/antigravity-cli/settings.json $HOME/.gemini/antigravity-cli/settings.json"
-[ -d "$HOME/.gemini/antigravity-cli/builtin" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.gemini/antigravity-cli/builtin $HOME/.gemini/antigravity-cli/builtin"
-# Keeping ~/.gemini/config read-only as a whole also prevents creating hooks.json or plugins/.
-[ -d "$HOME/.gemini/config" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.gemini/config $HOME/.gemini/config"
-[ -e "$PWD/.git" ] && PWD_GIT_BIND="--ro-bind $PWD/.git $PWD/.git"
-PWD_AGY_BINDS=""
-[ -e "$PWD/.agents" ] && PWD_AGY_BINDS="$PWD_AGY_BINDS --ro-bind $PWD/.agents $PWD/.agents"
-[ -e "$PWD/.agent" ] && PWD_AGY_BINDS="$PWD_AGY_BINDS --ro-bind $PWD/.agent $PWD/.agent"
-[ -e "$PWD/_agents" ] && PWD_AGY_BINDS="$PWD_AGY_BINDS --ro-bind $PWD/_agents $PWD/_agents"
-[ -e "$PWD/_agent" ] && PWD_AGY_BINDS="$PWD_AGY_BINDS --ro-bind $PWD/_agent $PWD/_agent"
+[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS+=(--tmpfs "$HOME/.gemini/antigravity-cli/bin")
+HOME_BINDS+=(
+  # Like .git: config that an unwrapped agy on the host would load and execute stays read-only.
+  --ro-bind-try "$HOME/.gemini/antigravity-cli/settings.json" "$HOME/.gemini/antigravity-cli/settings.json"
+  --ro-bind-try "$HOME/.gemini/antigravity-cli/builtin" "$HOME/.gemini/antigravity-cli/builtin"
+  # Keeping ~/.gemini/config read-only as a whole also prevents creating hooks.json or plugins/.
+  --ro-bind-try "$HOME/.gemini/config" "$HOME/.gemini/config"
+)
+PWD_GIT_BIND=(--ro-bind-try "$PWD/.git" "$PWD/.git")
+PWD_AGY_BINDS=(
+  --ro-bind-try "$PWD/.agents" "$PWD/.agents"
+  --ro-bind-try "$PWD/.agent" "$PWD/.agent"
+  --ro-bind-try "$PWD/_agents" "$PWD/_agents"
+  --ro-bind-try "$PWD/_agent" "$PWD/_agent"
+)
 
 # Paseo integration: prepare mounts here; bwrap applies them at the required positions below.
 # Share Paseo config, state, and all projects' worktrees read-only.
-[ -d "$HOME/.paseo" ] && HOME_BINDS="$HOME_BINDS --ro-bind $HOME/.paseo $HOME/.paseo"
+HOME_BINDS+=(--ro-bind-try "$HOME/.paseo" "$HOME/.paseo")
 
 # Worktree gitfiles point into the main repo, which is shared read-only.
 if [ -f "$PWD/.git" ]; then
@@ -57,10 +61,10 @@ if [ -f "$PWD/.git" ]; then
   if [ -d "$GIT_COMMON_DIR" ]; then
     if [ "$(basename "$GIT_COMMON_DIR")" = ".git" ]; then
       MAIN_REPO="$(dirname "$GIT_COMMON_DIR")"
-      HOME_BINDS="$HOME_BINDS --ro-bind $MAIN_REPO $MAIN_REPO"
+      HOME_BINDS+=(--ro-bind "$MAIN_REPO" "$MAIN_REPO")
     else
       # A separate Git directory's parent is not necessarily the main repo.
-      PWD_GIT_BIND="$PWD_GIT_BIND --ro-bind $GIT_COMMON_DIR $GIT_COMMON_DIR"
+      PWD_GIT_BIND+=(--ro-bind "$GIT_COMMON_DIR" "$GIT_COMMON_DIR")
     fi
   fi
 fi
@@ -72,13 +76,13 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
 done
 
 exec bwrap \
-  $BASE_BINDS \
-  $OVERRIDE_BINDS \
+  "${BASE_BINDS[@]}" \
+  "${OVERRIDE_BINDS[@]}" \
   --tmpfs "$HOME" \
-  $HOME_BINDS \
+  "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
-  $PWD_GIT_BIND \
-  $PWD_AGY_BINDS \
+  "${PWD_GIT_BIND[@]}" \
+  "${PWD_AGY_BINDS[@]}" \
   --ro-bind "$SCRIPT_PATH" "$SCRIPT_PATH" \
   --proc /proc \
   --dev /dev \
