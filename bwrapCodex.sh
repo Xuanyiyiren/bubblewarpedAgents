@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 SCRIPT_PATH="$(realpath "$0")"
+MIB=$((1024 * 1024))
 
 SYSTEM_BINDS=(
   --ro-bind /usr /usr
@@ -44,9 +45,11 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
   [ -e "$dev" ] && GPU_BINDS+=(--dev-bind-try "$dev" "$dev")
 done
 
+# --remount-ro / must stay after all mounts: locks the implicit root tmpfs.
 exec bwrap \
   "${SYSTEM_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
+  --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
   "${PWD_GIT_BIND[@]}" \
@@ -55,6 +58,7 @@ exec bwrap \
   --dev /dev \
   "${GPU_BINDS[@]}" \
   --bind /tmp /tmp \
+  --remount-ro / \
   --unsetenv DBUS_SESSION_BUS_ADDRESS \
   --unsetenv DBUS_SYSTEM_BUS_ADDRESS \
   --unsetenv SSH_AUTH_SOCK \

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 SCRIPT_PATH="$(realpath "$0")"
+MIB=$((1024 * 1024))
 
 # Runtime-only OpenCode override. This merges into the normal OpenCode config
 # and keeps unrelated existing settings intact.
@@ -22,14 +23,14 @@ REPO_ROOT="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || true)"
 
 BASE_BINDS=(
   --ro-bind / /
-  --tmpfs /mnt
+  --size $((1 * MIB)) --tmpfs /mnt
 )
 
 # These overrides must come after the broader filesystem bind they override.
 OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
-  --tmpfs "/run/user/$(id -u)"
-  --tmpfs /run/dbus
+  --size $((16 * MIB)) --tmpfs "/run/user/$(id -u)"
+  --tmpfs /run/dbus --remount-ro /run/dbus
 )
 
 # The $HOME directory is masked, and only the following paths are bound back in.
@@ -60,7 +61,7 @@ done
 exec bwrap \
   "${BASE_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
-  --tmpfs "$HOME" \
+  --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
   "${PWD_GIT_BIND[@]}" \

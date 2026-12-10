@@ -7,17 +7,18 @@
 # RPCs on the host, letting the sandbox delegate execution back; the antigravity provider does not.
 
 SCRIPT_PATH="$(realpath "$0")"
+MIB=$((1024 * 1024))
 
 BASE_BINDS=(
   --ro-bind / /
-  --tmpfs /mnt
+  --size $((1 * MIB)) --tmpfs /mnt
 )
 
 # These overrides must come after the broader filesystem bind they override.
 OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
-  --tmpfs "/run/user/$(id -u)"
-  --tmpfs /run/dbus
+  --size $((16 * MIB)) --tmpfs "/run/user/$(id -u)"
+  --tmpfs /run/dbus --remount-ro /run/dbus
 )
 
 # The $HOME directory is masked, and only the following paths are bound back in.
@@ -35,7 +36,7 @@ HOME_BINDS=(
   --bind-try "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/antigravity-cli"
 )
 # agy prepends bin/ to PATH for its agentapi shim; keep it ephemeral so the host PATH can't be hijacked.
-[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS+=(--tmpfs "$HOME/.gemini/antigravity-cli/bin")
+[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS+=(--size $((32 * MIB)) --tmpfs "$HOME/.gemini/antigravity-cli/bin")
 HOME_BINDS+=(
   # Like .git: config that an unwrapped agy on the host would load and execute stays read-only.
   --ro-bind-try "$HOME/.gemini/antigravity-cli/settings.json" "$HOME/.gemini/antigravity-cli/settings.json"
@@ -78,7 +79,7 @@ done
 exec bwrap \
   "${BASE_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
-  --tmpfs "$HOME" \
+  --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
   "${PWD_GIT_BIND[@]}" \

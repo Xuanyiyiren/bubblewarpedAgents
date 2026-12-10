@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 SCRIPT_PATH="$(realpath "$0")"
+MIB=$((1024 * 1024))
 
 SYSTEM_BINDS=(
   --ro-bind /usr /usr
@@ -37,7 +38,7 @@ HOME_BINDS=(
   --bind-try "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/antigravity-cli"
 )
 # agy prepends bin/ to PATH for its agentapi shim; keep it ephemeral so the host PATH can't be hijacked.
-[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS+=(--tmpfs "$HOME/.gemini/antigravity-cli/bin")
+[ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS+=(--size $((32 * MIB)) --tmpfs "$HOME/.gemini/antigravity-cli/bin")
 HOME_BINDS+=(
   # Like .git: config that an unwrapped agy on the host would load and execute stays read-only.
   --ro-bind-try "$HOME/.gemini/antigravity-cli/settings.json" "$HOME/.gemini/antigravity-cli/settings.json"
@@ -59,9 +60,11 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
   [ -e "$dev" ] && GPU_BINDS+=(--dev-bind-try "$dev" "$dev")
 done
 
+# --remount-ro / must stay after all mounts: locks the implicit root tmpfs.
 exec bwrap \
   "${SYSTEM_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
+  --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
   "${PWD_GIT_BIND[@]}" \
@@ -71,6 +74,7 @@ exec bwrap \
   --dev /dev \
   "${GPU_BINDS[@]}" \
   --bind /tmp /tmp \
+  --remount-ro / \
   --unsetenv DBUS_SESSION_BUS_ADDRESS \
   --unsetenv DBUS_SYSTEM_BUS_ADDRESS \
   --unsetenv SSH_AUTH_SOCK \
