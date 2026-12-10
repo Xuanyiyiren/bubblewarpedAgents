@@ -48,6 +48,10 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-uvm \
   [ -e "$dev" ] && GPU_BINDS+=(--dev-bind-try "$dev" "$dev")
 done
 
+# Set BWRAP_SHARE_PID=1 to disable PID isolation (e.g. for host PID-checked services like Houdini hserver).
+PID_ARGS=(--unshare-pid)
+[ "${BWRAP_SHARE_PID:-0}" = "1" ] && PID_ARGS=()
+
 exec bwrap \
   "${BASE_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
@@ -64,7 +68,7 @@ exec bwrap \
   --unsetenv DBUS_SYSTEM_BUS_ADDRESS \
   --unsetenv SSH_AUTH_SOCK \
   --share-net \
-  --unshare-pid \
+  "${PID_ARGS[@]}" \
   --die-with-parent \
   --chdir "$PWD" \
   pi --perm yolo "$@"
