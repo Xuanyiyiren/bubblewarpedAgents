@@ -21,9 +21,12 @@ OVERRIDE_BINDS=(
   --tmpfs /run/dbus --remount-ro /run/dbus
 )
 
+# Isolate ~/.cache: sloppy apps dump sensitive/executable files there, risking prompt injection, leaks, or host escape.
+mkdir -p "$HOME/.cache-sandbox"
+
 # The $HOME directory is masked, and only the following paths are bound back in.
 HOME_BINDS=(
-  --bind-try "$HOME/.cache" "$HOME/.cache"
+  --bind "$HOME/.cache-sandbox" "$HOME/.cache"
   --ro-bind-try "$HOME/.local" "$HOME/.local"
   --ro-bind-try "$HOME/.npm" "$HOME/.npm"
   --ro-bind-try "$HOME/.agents" "$HOME/.agents"
@@ -45,7 +48,13 @@ HOME_BINDS=(
   --ro-bind-try "$HOME/.claude/commands" "$HOME/.claude/commands"
   --ro-bind-try "$HOME/.claude/agents" "$HOME/.claude/agents"
   --ro-bind-try "$HOME/.claude/skills" "$HOME/.claude/skills"
+  --ro-bind-try "$HOME/.claude/rm-guard" "$HOME/.claude/rm-guard"
+  --ro-bind-try "$HOME/.claude/jobs" "$HOME/.claude/jobs"
+  --ro-bind-try "$HOME/.claude/daemon" "$HOME/.claude/daemon"
+  --ro-bind-try "$HOME/.claude/dev-mods" "$HOME/.claude/dev-mods"
 )
+[ -d "$HOME/.claude/shell-snapshots" ] && HOME_BINDS+=(--size $((16 * MIB)) --tmpfs "$HOME/.claude/shell-snapshots")
+[ -d "$HOME/.claude/session-env" ] && HOME_BINDS+=(--size $((16 * MIB)) --tmpfs "$HOME/.claude/session-env")
 PWD_GIT_BIND=(--ro-bind-try "$PWD/.git" "$PWD/.git")
 PWD_CLAUDE_BINDS=(
   --ro-bind-try "$PWD/.claude" "$PWD/.claude"
@@ -108,6 +117,7 @@ PID_ARGS=(--unshare-pid)
 exec bwrap \
   "${BASE_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
+  --bind /tmp /tmp \
   --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
@@ -117,7 +127,6 @@ exec bwrap \
   --proc /proc \
   --dev /dev \
   "${GPU_BINDS[@]}" \
-  --bind /tmp /tmp \
   --unsetenv DBUS_SESSION_BUS_ADDRESS \
   --unsetenv DBUS_SYSTEM_BUS_ADDRESS \
   --unsetenv SSH_AUTH_SOCK \

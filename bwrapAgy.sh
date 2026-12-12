@@ -23,9 +23,12 @@ OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
 )
 
+# Isolate ~/.cache: sloppy apps dump sensitive/executable files there, risking prompt injection, leaks, or host escape.
+mkdir -p "$HOME/.cache-sandbox"
+
 # These paths might not exist.
 HOME_BINDS=(
-  --bind-try "$HOME/.cache" "$HOME/.cache"
+  --bind "$HOME/.cache-sandbox" "$HOME/.cache"
   --ro-bind-try "$HOME/.local" "$HOME/.local"
   --ro-bind-try "$HOME/.npm" "$HOME/.npm"
   --ro-bind-try "$HOME/.agents" "$HOME/.agents"
@@ -68,6 +71,7 @@ PID_ARGS=(--unshare-pid)
 exec bwrap \
   "${SYSTEM_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
+  --bind /tmp /tmp \
   --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
@@ -77,7 +81,6 @@ exec bwrap \
   --proc /proc \
   --dev /dev \
   "${GPU_BINDS[@]}" \
-  --bind /tmp /tmp \
   --remount-ro / \
   --unsetenv DBUS_SESSION_BUS_ADDRESS \
   --unsetenv DBUS_SYSTEM_BUS_ADDRESS \

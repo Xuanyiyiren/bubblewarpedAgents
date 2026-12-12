@@ -23,9 +23,12 @@ OVERRIDE_BINDS=(
   --ro-bind /dev/null /usr/bin/sudo
 )
 
+# Isolate ~/.cache: sloppy apps dump sensitive/executable files there, risking prompt injection, leaks, or host escape.
+mkdir -p "$HOME/.cache-sandbox"
+
 # These paths might not exist.
 HOME_BINDS=(
-  --bind-try "$HOME/.cache" "$HOME/.cache"
+  --bind "$HOME/.cache-sandbox" "$HOME/.cache"
   --ro-bind-try "$HOME/.local" "$HOME/.local"
   --ro-bind-try "$HOME/.npm" "$HOME/.npm"
   --ro-bind-try "$HOME/.agents" "$HOME/.agents"
@@ -41,6 +44,8 @@ HOME_BINDS=(
   --ro-bind-try "$HOME/.pi/agent/extensions" "$HOME/.pi/agent/extensions"
   --ro-bind-try "$HOME/.pi/agent/skills" "$HOME/.pi/agent/skills"
   --ro-bind-try "$HOME/.pi/agent/prompts" "$HOME/.pi/agent/prompts"
+  --ro-bind-try "$HOME/.pi/agent/mcp.json" "$HOME/.pi/agent/mcp.json"
+  --ro-bind-try "$HOME/.pi/agent/permission-mode" "$HOME/.pi/agent/permission-mode"
   --ro-bind-try "$HOME/micromamba" "$HOME/micromamba"
   --ro-bind-try "$HOME/vcpkg" "$HOME/vcpkg"
   --bind-try "$HOME/vcpkg/downloads" "$HOME/vcpkg/downloads"
@@ -64,6 +69,7 @@ PID_ARGS=(--unshare-pid)
 exec bwrap \
   "${SYSTEM_BINDS[@]}" \
   "${OVERRIDE_BINDS[@]}" \
+  --bind /tmp /tmp \
   --size $((256 * MIB)) --tmpfs "$HOME" \
   "${HOME_BINDS[@]}" \
   --bind "$PWD" "$PWD" \
@@ -72,7 +78,6 @@ exec bwrap \
   --proc /proc \
   --dev /dev \
   "${GPU_BINDS[@]}" \
-  --bind /tmp /tmp \
   --remount-ro / \
   --unsetenv DBUS_SESSION_BUS_ADDRESS \
   --unsetenv DBUS_SYSTEM_BUS_ADDRESS \
