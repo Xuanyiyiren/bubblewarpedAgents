@@ -41,7 +41,7 @@ HOME_BINDS=(
   --ro-bind-try "$HOME/.pi/agent/skills" "$HOME/.pi/agent/skills"
   --ro-bind-try "$HOME/.pi/agent/prompts" "$HOME/.pi/agent/prompts"
   --ro-bind-try "$HOME/.pi/agent/mcp.json" "$HOME/.pi/agent/mcp.json"
-  --ro-bind-try "$HOME/.pi/agent/permission-mode" "$HOME/.pi/agent/permission-mode"
+  --ro-bind-try "$HOME/.pi/agent/sandbox.json" "$HOME/.pi/agent/sandbox.json"
   --ro-bind-try "$HOME/micromamba" "$HOME/micromamba"
   --ro-bind-try "$HOME/vcpkg" "$HOME/vcpkg"
   --bind-try "$HOME/vcpkg/downloads" "$HOME/vcpkg/downloads"
@@ -112,4 +112,4 @@ exec bwrap \
   "${PID_ARGS[@]}" \
   --die-with-parent \
   --chdir "$PWD" \
-  pi --perm yolo "$@"
+  pi --no-sandbox "$@"
