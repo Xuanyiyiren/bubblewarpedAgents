@@ -26,6 +26,7 @@ HOME_BINDS=(
   --bind "$HOME/.cache-sandbox" "$HOME/.cache"
   --ro-bind-try "$HOME/.local" "$HOME/.local"
   --ro-bind-try "$HOME/.npm" "$HOME/.npm"
+  --ro-bind-try "$HOME/.bun" "$HOME/.bun"
   --ro-bind-try "$HOME/.agents" "$HOME/.agents"
   --bind-try "$HOME/.pi" "$HOME/.pi"
   # Like .git: config that an unwrapped pi on the host would load and execute stays read-only.
