@@ -65,6 +65,10 @@ PWD_CLAUDE_BINDS=(
 # Paseo integration: prepare mounts here; bwrap applies them at the required positions below.
 # Share Paseo config, state, and all projects' worktrees read-only.
 HOME_BINDS+=(--ro-bind-try "$HOME/.paseo" "$HOME/.paseo")
+# Paseo's own credentials stay with the daemon: remote host passwords, relay key, local credential.
+for f in hosts.json local-credential daemon-keypair.json; do
+  [ -e "$HOME/.paseo/$f" ] && HOME_BINDS+=(--ro-bind /dev/null "$HOME/.paseo/$f")
+done
 
 # Worktree gitfiles point into the main repo, which is shared read-only.
 if [ -f "$PWD/.git" ]; then
