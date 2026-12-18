@@ -41,9 +41,13 @@ HOME_BINDS=(
 )
 # agy prepends bin/ to PATH for its agentapi shim; keep it ephemeral so the host PATH can't be hijacked.
 [ -d "$HOME/.gemini/antigravity-cli" ] && HOME_BINDS+=(--size $((32 * MIB)) --tmpfs "$HOME/.gemini/antigravity-cli/bin")
+# Like .git: config that an unwrapped agy on the host would load and execute stays read-only.
+# settings.json is bound as a copy that also turns off agy's terminal sandbox (redundant inside bwrap; agy acp ignores --settings).
+if [ -f "$HOME/.gemini/antigravity-cli/settings.json" ]; then
+  exec 3< <(jq '.enableTerminalSandbox = false' "$HOME/.gemini/antigravity-cli/settings.json")
+  HOME_BINDS+=(--ro-bind-data 3 "$HOME/.gemini/antigravity-cli/settings.json")
+fi
 HOME_BINDS+=(
-  # Like .git: config that an unwrapped agy on the host would load and execute stays read-only.
-  --ro-bind-try "$HOME/.gemini/antigravity-cli/settings.json" "$HOME/.gemini/antigravity-cli/settings.json"
   --ro-bind-try "$HOME/.gemini/antigravity-cli/builtin" "$HOME/.gemini/antigravity-cli/builtin"
   # Keeping ~/.gemini/config read-only as a whole also prevents creating hooks.json or plugins/.
   --ro-bind-try "$HOME/.gemini/config" "$HOME/.gemini/config"

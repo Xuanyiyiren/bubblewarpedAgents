@@ -80,4 +80,4 @@ exec bwrap \
   "${PID_ARGS[@]}" \
   --die-with-parent \
   --chdir "$PWD" \
-  agy --dangerously-skip-permissions "$@"
+  agy --dangerously-skip-permissions --settings '{"enableTerminalSandbox":false}' "$@"
