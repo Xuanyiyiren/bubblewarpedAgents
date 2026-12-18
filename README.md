@@ -8,6 +8,44 @@ The scripts here are meant to be simple starting points for anyone who needs the
 
 `bwrapPi.sh` intentionally starts `pi-permission-modes` in YOLO mode. Pi's own permission and sandbox layers are not security boundaries here; the enclosing Bubblewrap namespace is.
 
+## Remote commands over SSH
+
+[`bwrapSSH.sh`](bwrapSSH.sh) sandboxes SSH commands sent by a local agent to a remote GPU server under my own account.
+Because the server is dedicated to compute, the sandbox is looser than the workstation launchers: it exposes NVIDIA devices and binds `$HOME` and `/tmp` read-write, while hiding `~/.ssh` and mounting `~/bubblewarpedAgents` and `~/.zshenv` read-only.
+
+### Server: `~/.ssh/authorized_keys`
+
+Add a dedicated public key for the agent.
+This example assumes `~/bubblewarpedAgents` and `~/.zshenv` exist under `/home/worker`.
+
+```text
+restrict,command="exec /usr/bin/bash /home/worker/bubblewarpedAgents/bwrapSSH.sh" ssh-ed25519 AAAA...
+```
+
+For the agent key, `sshd` disables PTY allocation and forwarding (`restrict`) and passes the requested command to `bwrapSSH.sh` via `SSH_ORIGINAL_COMMAND`.
+
+### Workstation: `~/.ssh/config`
+
+Give the agent access only to its dedicated key:
+
+```sshconfig
+Host gpu-agent
+    HostName gpu.example.org
+    User worker
+    IdentityFile ~/.ssh/id_ed25519_gpu_agent
+    IdentitiesOnly yes
+    ForwardAgent no
+    ClearAllForwardings yes
+    ControlPath none
+```
+
+`ControlPath none` prevents the agent from reusing an SSH connection authenticated with my login key.
+
+Example:
+
+```sh
+ssh gpu-agent 'nvidia-smi'
+```
 
 ## Reference
 
